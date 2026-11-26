@@ -1,0 +1,6 @@
+{
+  "name": "shiki-themes",
+  "owner": { "name": "POCKET WORKS" },
+  "description": "1月から12月の景色を背景にする Claude アプリの mod",
+  "plugins": [{ "name": "shiki-themes", "source": "./" }]
+}

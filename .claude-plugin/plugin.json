@@ -1,0 +1,1 @@
+{ "name": "shiki-themes", "version": "0.6.1", "description": "1月から12月の背景テーマ。今の月に合わせて替わり、入力欄の上のボタンで選べる。5時間枠の使用率で景色が6段階に変わる。使い切ったときだけの景色もある", "types": "./types/index.d.ts", "license": "MIT", "author": { "name": "POCKET WORKS" } }
