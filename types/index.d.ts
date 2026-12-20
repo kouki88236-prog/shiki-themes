@@ -5,6 +5,6 @@ export type Shown = { choice: Choice; theme: Theme | null } | null
 
 declare module 'claude-code' {
   interface PluginState {
-    'shiki-themes': { used: Percent; preview: Percent; shown: Shown; isOpen: boolean }
+    'shiki-themes': { used: Percent; preview: Percent; shown: Shown; isOpen: boolean; isBuddy: boolean; frame: 0 | 1 }
   }
 }

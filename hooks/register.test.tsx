@@ -1,7 +1,8 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On, RenderSurface } from 'claude-code'
 
+import { GRID_H, GRID_W, pixels } from './buddy'
 import { LOOKS, MONTHS, parse, stageOf } from './looks'
 import type { Theme } from './looks'
 import { withNumber } from './number'
@@ -37,11 +38,22 @@ const band = <S extends RenderSurface>(surface: S, hasSurvey = false) =>
     surface,
   }) as const
 
+const beside = <S extends RenderSurface>(surface: S, isWorking = false, maxColumns = 12, floatColumns = 0) =>
+  ({
+    plugin: 'shiki-themes',
+    component: 'BesidePrompt',
+    requestId: 'beside',
+    props: { maxColumns, floatRows: 6, floatColumns, isWorking, view: {} },
+    surface,
+  }) as const
+
 /** エンジンの代わり。送ったテーマと保存した選択を覚えておく。 */
-function engine(on: On) {
+function engine(on: On, isMocked = false) {
   const world = {
     now: NOW,
     stored: undefined as unknown,
+    buddy: undefined as unknown,
+    clock: undefined as ReturnType<typeof mock.clock> | undefined,
     limits: [] as { kind: string; percentUsed: number; resetsAt: string }[],
     themes: [] as string[],
     others: [] as string[],
@@ -49,10 +61,12 @@ function engine(on: On) {
 
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', () => ({ value: { command: 'shiki' } }))
-  on('clock.now', () => ({ value: world.now }))
-  on('store.get', () => ({ value: world.stored }))
+  if (isMocked) world.clock = mock.clock(on, { now: NOW })
+  else on('clock.now', () => ({ value: world.now }))
+  on('store.get', (_, e) => ({ value: e.key === 'buddy' ? world.buddy : world.stored }))
   on('store.set', (_, e) => {
-    world.stored = e.value
+    if (e.key === 'buddy') world.buddy = e.value
+    else world.stored = e.value
 
     return { value: undefined }
   })
@@ -197,6 +211,7 @@ test('ボタンを押すと開き、もう一度押すと閉じる', async ($, o
       words.push((await ui.find({ key: `pick-${key}` }))?.text)
     }
     expect(words.join(' ')).toBe('1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月 自動 なし')
+    expect((await ui.find({ key: 'buddy' }))?.text).toBe('相棒')
     expect((await ui.find({ key: 'toggle' }))?.text).toBe('11月・紅葉 ▴')
     expect(JSON.stringify(await ui.drawn()).includes('%')).toBe(false)
 
@@ -363,4 +378,113 @@ test('絵に、使えない物が入っていない', () => {
       expect(Math.min(...seconds) >= 5).toBe(true)
     }
   }
+})
+
+const drawnBuddy = async ($: Engine, at: ReturnType<typeof beside>) => {
+  const ui = await $.ui.mount(at)
+  const json = JSON.stringify(await ui.drawn())
+
+  await ui.unmount()
+
+  return json.includes('backgroundColor') ? json : ''
+}
+
+test('相棒の絵は全月・全段階で10×10に収まり、段階で変わる', () => {
+  for (const month of MONTHS) {
+    const looks = new Set<string>()
+
+    for (const stage of STAGES) {
+      for (const frame of [0, 1] as const) {
+        const grid = pixels(month, stage, frame)
+
+        expect(grid.length).toBe(GRID_H)
+        expect(grid.every(row => row.length === GRID_W)).toBe(true)
+        expect(grid.flat().every(c => c === null || /^#[0-9a-f]{6}$/.test(c))).toBe(true)
+        // 揺れで、空きの行が上と下に入れ替わる
+        expect(grid[frame === 0 ? 0 : GRID_H - 1]?.every(c => c === null || c === '#ffc928' || c === '#7fd3f7')).toBe(true)
+        looks.add(JSON.stringify(grid))
+      }
+    }
+    // 段階0〜2は同じ。3・4・5で別の絵になり、frame でも変わる
+    expect(JSON.stringify(pixels(month, 0, 0))).toBe(JSON.stringify(pixels(month, 2, 0)))
+    expect(looks.size).toBe(8)
+    expect(JSON.stringify(pixels(month, 3, 0)).includes('#7fd3f7')).toBe(true)
+    expect(JSON.stringify(pixels(month, 4, 0)).includes('#7fd3f7')).toBe(true)
+    expect((JSON.stringify(pixels(month, 5, 0)).match(/#ffc928/g) ?? []).length >= 2).toBe(true)
+  }
+})
+
+test('相棒はデスクトップだけで、テーマなし・オフ・幅不足では描かない', async ($, on) => {
+  const world = engine(on)
+
+  await start($)
+  expect((await drawnBuddy($, beside('desktop'))).length > 0).toBe(true)
+  for (const at of [beside('terminal'), beside('desktop', false, 9)]) {
+    expect(await drawnBuddy($, at)).toBe('')
+  }
+  // 右横に入らなくても、入力欄の上に浮かせる幅があれば描く
+  expect((await drawnBuddy($, beside('desktop', false, 0, 80))).length > 0).toBe(true)
+
+  // 段階で絵が変わる
+  const normal = await drawnBuddy($, beside('desktop'))
+
+  world.limits = [{ kind: 'five_hour', percentUsed: 85, resetsAt: LATER }]
+  await start($)
+  expect(await drawnBuddy($, beside('desktop'))).not.toBe(normal)
+
+  // 相棒をオフに
+  expect((await run($, '相棒')).includes('隠しました')).toBe(true)
+  expect(world.buddy).toBe(false)
+  expect(await drawnBuddy($, beside('desktop'))).toBe('')
+
+  await run($, '相棒')
+  expect((await drawnBuddy($, beside('desktop'))).length > 0).toBe(true)
+
+  // テーマなし
+  await run($, 'off')
+  expect(await drawnBuddy($, beside('desktop'))).toBe('')
+})
+
+test('相棒は作業中だけ揺れ、作業が終わると止まる', async ($, on) => {
+  const world = engine(on, true)
+
+  await start($)
+  const working = await $.ui.mount(beside('desktop', true))
+  const first = JSON.stringify(await working.drawn())
+
+  await world.clock?.advance(500)
+  const second = JSON.stringify(await working.drawn())
+
+  expect(second).not.toBe(first)
+  await world.clock?.advance(500)
+  expect(JSON.stringify(await working.drawn())).toBe(first)
+  await world.clock?.advance(500)
+  expect(JSON.stringify(await working.drawn())).toBe(second)
+
+  // 作業が終わると、タイマーが止まり下寄りで静止する
+  const idle = await $.ui.mount({ ...beside('desktop', false), requestId: 'beside2' })
+  const still = JSON.stringify(await idle.drawn())
+
+  expect(still).toBe(first)
+  await world.clock?.advance(1500)
+  expect(JSON.stringify(await idle.drawn())).toBe(first)
+  await working.unmount()
+  await idle.unmount()
+})
+
+test('相棒ボタンとコマンドで切り替わり、保存される', async ($, on) => {
+  const world = engine(on)
+
+  await start($)
+  const ui = await $.ui.mount(band('desktop'))
+
+  await ui.press({ key: 'toggle' })
+  expect(JSON.stringify(await ui.find({ key: 'buddy' })).includes('primary')).toBe(true)
+  await ui.press({ key: 'buddy' })
+  expect(world.buddy).toBe(false)
+  expect(JSON.stringify(await ui.find({ key: 'buddy' })).includes('primary')).toBe(false)
+  await run($, '相棒')
+  expect(world.buddy).toBe(true)
+  expect(JSON.stringify(await ui.find({ key: 'buddy' })).includes('primary')).toBe(true)
+  await ui.unmount()
 })

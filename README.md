@@ -2,7 +2,7 @@
 
 Claude アプリの背景を、1月から12月までの景色に切り替える mod です。今の月の景色が自動で選ばれ、5時間枠の使用率に合わせて景色が6段階に変わります。使い切ったとき（100%）だけの派手な景色もあります。
 
-A Claude app mod that paints a seasonal backdrop for each month of the year. The scene follows the current month, changes in six steps as your five-hour usage grows, and shows a special finale at 100%. The usage percentage is drawn on the right side of the backdrop.
+A Claude app mod that paints a seasonal backdrop for each month of the year. The scene follows the current month, changes in six steps as your five-hour usage grows, and shows a special finale at 100%. The usage percentage is drawn on the right side of the backdrop. A small pixel-art buddy for the month also sits beside the prompt box (desktop Code tab).
 
 ## できること
 
@@ -10,6 +10,7 @@ A Claude app mod that paints a seasonal backdrop for each month of the year. The
 - **昼と夜**：ライト表示では昼、ダーク表示では夜の景色と配色になります。
 - **使用量で変わる**：5時間枠の使用率が 25・50・80・95・100% を越えるたびに景色が進みます。使用率は背景の右側に数字で描かれます（スマホでは入力欄の上のボタンに添えます）。
 - **選べるボタン**：入力欄の上のボタンから、1月〜12月・自動・なしを選べます。選んだものは覚えておきます。
+- **季節の相棒**：入力欄の右横の空きに、月ごとのドット絵のキャラ（1月 だるま、2月 うぐいす、3月 蝶、4月 だんご、5月 こいのぼり、6月 かたつむり、7月 星の子、8月 金魚、9月 月見うさぎ、10月 赤とんぼ、11月 どんぐり、12月 雪だるま）がいます。使用率が 80% を越えると汗をかき、95% で目を閉じ、100% できらきらします。作業中だけ上下に揺れます。デスクトップの Code タブだけで、入力欄の上のボタンの「相棒」か `/shiki 相棒` で出し入れできます。
 
 ## コマンド
 
@@ -20,6 +21,7 @@ A Claude app mod that paints a seasonal backdrop for each month of the year. The
 | `/shiki off` | 背景を外す |
 | `/shiki 80%` | その使用率の景色を試しに見る |
 | `/shiki 使用量` | 試し見をやめて、実際の使用率に戻す |
+| `/shiki 相棒` | 入力欄の右横の相棒を出す・隠す（切り替え） |
 
 ## 入れ方
 
